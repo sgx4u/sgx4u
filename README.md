@@ -66,6 +66,4 @@
 
 ### 🏆 GitHub Trophies
 
-<p align="center">
-    <img src="https://github-trophies.vercel.app/?username=sgx4u&amp;margin-w=5&amp;margin-h=5&amp;title=AchieveSuperRank,LongTimeUser,Commits,PullRequest,Repositories" alt="GitHub trophies" />
-</p>
+![](https://github-trophies.vercel.app/?username=sgx4u&margin-w=5&margin-h=5&title=AchieveSuperRank,LongTimeUser,Commits,PullRequest,Repositories)
