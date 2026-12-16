@@ -1,4 +1,8 @@
 <div align="center">
+    <a href="https://github.com/sgx4u/toolkit">
+        <img src="./logo.svg" width="75" alt="SGX4U" />
+    </a>
+
   <h1 align="center">📍 Hello! I'm Subhajit Ghosh 📍</h1>
 
   <h3 align="center">Full Stack Software Engineer | @SGX4U</h3>
