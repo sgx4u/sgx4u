@@ -22,6 +22,10 @@ logo.svg
 # Automation, checks, and ownership
 .github/**
 
+# Push guards
+.githooks/**
+.claude/**
+
 # Agent rules
 AGENTS.md
 CLAUDE.md
