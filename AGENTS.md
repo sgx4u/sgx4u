@@ -36,6 +36,7 @@
 | `logo.svg`                                   | The profile logo                                                                         |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`        | These rules. `CLAUDE.md` and `GEMINI.md` only point here                                 |
 | `.editorconfig`                              | UTF-8, LF line endings, 4-space indent, final newline                                    |
+| `.gitattributes`                             | Git stores and checks out every text file with LF line endings                           |
 | `.github/CODEOWNERS`                         | `sgx4u` owns every path                                                                  |
 | `.github/PULL_REQUEST_TEMPLATE.md`           | The template every pull request fills in                                                 |
 | `.github/protected-files.txt`                | The protected paths and the exempt authors                                               |
