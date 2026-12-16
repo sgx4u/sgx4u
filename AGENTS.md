@@ -43,16 +43,19 @@
 | `.github/scripts/protected-files.mjs`        | The matcher that `check-protected-files` runs                                            |
 | `.github/workflows/protected-files.yml`      | The `check-protected-files` check                                                        |
 | `.github/workflows/require-pull-request.yml` | The `require-pull-request` check, which makes a pull request the only way into `develop` |
+| `.githooks/pre-push`                         | Refuses a `git push` that would create, update or delete `develop`                       |
+| `.claude/settings.json`, `.claude/hooks/`    | A Claude Code hook that blocks an agent's shell command that pushes to `develop`         |
 
 <br />
 
 <h2 id="working-a-change">🎯 Working a change</h2>
 
-1. **Check what is in flight.** Run `git fetch`, then `gh pr list --state open`. Do not start work an open pull request already covers.
-2. **Branch** from `develop` with a short name that says what changes, such as `docs/update-tech-stack` or `ci/pin-checkout`.
-3. **Change only what was asked.** Keep the README's existing structure: the centred header, the `###` sections with their icons, and `<br />` between sections.
-4. **Check the README renders.** Every badge and link still resolves, and a new image is referenced by a relative path and committed with the change.
-5. **Hand back.** Open a ready-for-review pull request into `develop`, then stop and report the pull request link and whether the checks passed.
+1. **Set up the clone.** If `git config core.hooksPath` does not print `.githooks`, run `git config core.hooksPath .githooks` once. Git never runs hooks from a cloned repository on its own. The Claude Code hook needs `node` on the `PATH`, and it loads after the folder is opened in Claude Code once and its project settings are accepted.
+2. **Check what is in flight.** Run `git fetch`, then `gh pr list --state open`. Do not start work an open pull request already covers.
+3. **Branch** from `develop` with a short name that says what changes, such as `docs/update-tech-stack` or `ci/pin-checkout`.
+4. **Change only what was asked.** Keep the README's existing structure: the centred header, the `###` sections with their icons, and `<br />` between sections.
+5. **Check the README renders.** Every badge and link still resolves, and a new image is referenced by a relative path and committed with the change.
+6. **Hand back.** Open a ready-for-review pull request into `develop`, then stop and report the pull request link and whether the checks passed.
 
 <br />
 
@@ -68,7 +71,11 @@ The paths listed in [`.github/protected-files.txt`](.github/protected-files.txt)
 
 <h2 id="git-and-pull-requests">🌿 Git and pull requests</h2>
 
-- **Never push to `develop`.** The `protect-develop` ruleset rejects it, and everything arrives through a pull request.
+- **Never push to `develop`.** Everything arrives through a pull request. Three guards refuse a push, so a mistake in one is caught by the next:
+    - The Claude Code hook in `.claude/settings.json` blocks any agent command that pushes to `develop`, before it runs.
+    - `.githooks/pre-push` refuses the push locally, once the clone is set up as step 1 of [Working a change](#working-a-change) describes.
+    - The `protect-develop` ruleset rejects the push on GitHub.
+- **Never get around a guard.** Do not pass `--no-verify`, set `ALLOW_DEVELOP_PUSH`, unset `core.hooksPath`, or edit `.githooks` or `.claude`, unless the Owner asks for exactly that change. `ALLOW_DEVELOP_PUSH=1` is the Owner's own override of the local hook for one push from their terminal; the ruleset still applies.
 - **Never force-push**, never rewrite pushed history, and never merge your own pull request.
 - Open pull requests **ready for review, never as drafts**, and fill in `.github/PULL_REQUEST_TEMPLATE.md`.
 - Commit messages: an imperative Conventional Commit subject, such as `docs:` or `ci:`, then a short prose body with the constraint, the mechanism and the rejected alternative.
@@ -105,4 +112,4 @@ The `protect-develop` ruleset requires both checks to pass before a pull request
 | `require-pull-request`  | `.github/workflows/require-pull-request.yml` | The change does not arrive through a pull request into `develop`          |
 | `check-protected-files` | `.github/workflows/protected-files.yml`      | An author outside `[exempt-authors]` changes a path in the protected list |
 
-The repository has no `package.json`, so there is no local lint, test or build command. Before you open a pull request, preview `README.md` in a Markdown renderer and confirm that every badge, link and image loads.
+The repository has no `package.json`, so there is no local lint or build command. After a change under `.claude/hooks`, run `node --test .claude/hooks`; it feeds the hook commands that must be blocked and commands that must pass, such as a push to `develop` quoted inside a pull request body. Before you open a pull request, preview `README.md` in a Markdown renderer and confirm that every badge, link and image loads.
