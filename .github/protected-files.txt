@@ -22,5 +22,10 @@ logo.svg
 # Automation, checks, and ownership
 .github/**
 
+# Agent rules
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+
 # Repository setup and legal files
 .editorconfig
