@@ -1,0 +1,49 @@
+# Makes a pull request the only way to change develop.
+#
+# This check reports only on pull requests. A commit pushed straight to
+# develop never gets a result for it, so once require-pull-request is a
+# required status check in the protect-develop ruleset, GitHub rejects every
+# direct push to develop: the ruleset requires the check to pass on a commit
+# before develop can point at it. The ruleset's "Require a pull request before
+# merging" rule blocks the same push, so either rule alone is enough and the
+# two together cover a mistake in one of them.
+#
+# Check name in the UI: require-pull-request / require-pull-request.
+# Renaming the job blocks every pull request until the ruleset is updated.
+name: require-pull-request
+
+on:
+    pull_request:
+        types:
+            - opened
+            - synchronize
+            - reopened
+        branches:
+            - develop
+
+# The job reads only the event payload. It needs no token permissions.
+permissions: {}
+
+# A newer commit on a pull request replaces its in-progress run.
+concurrency:
+    group: require-pull-request-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+jobs:
+    require-pull-request:
+        name: require-pull-request
+        runs-on: ubuntu-latest
+        timeout-minutes: 2
+        steps:
+            - name: Confirm the change arrives through a pull request into develop
+              env:
+                  BASE_REF: ${{ github.event.pull_request.base.ref }}
+                  HEAD_REF: ${{ github.event.pull_request.head.ref }}
+                  HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+              run: |
+                  if [ "${BASE_REF}" != "develop" ]; then
+                    echo "::error::Pull request #${PR_NUMBER} targets ${BASE_REF}, not develop."
+                    exit 1
+                  fi
+                  echo "Pull request #${PR_NUMBER} merges ${HEAD_REPOSITORY}:${HEAD_REF} into develop."

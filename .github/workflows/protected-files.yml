@@ -1,0 +1,81 @@
+# Fails when a pull request from an outside contributor changes a protected
+# file, and lists those files in the job summary. The owner is exempt. The
+# list and the exempt authors are in .github/protected-files.txt.
+#
+# pull_request_target runs this workflow from the base repository's default
+# branch (develop), never from the pull request. This workflow does not check
+# out anything at all. It downloads only the rules file and the matcher script
+# through the GitHub API at the default branch commit (github.sha), and reads
+# the pull request's changed file names through the pull request files API.
+# No pull request code runs here, so a contributor cannot weaken the check by
+# editing the workflow, the rules file, or the script in their pull request.
+#
+# Check name in the UI: protected-files / check-protected-files. Add
+# check-protected-files to the required status checks of the protect-develop
+# ruleset so it blocks merges.
+name: protected-files
+
+on:
+    pull_request_target:
+        types:
+            - opened
+            - synchronize
+            - reopened
+            - edited
+        branches:
+            - develop
+
+# Each job adds only the permissions it needs. The default is none.
+permissions: {}
+
+# A newer event on the same pull request replaces its in-progress run.
+concurrency:
+    group: protected-files-${{ github.event.pull_request.number }}
+    cancel-in-progress: true
+
+jobs:
+    check-protected-files:
+        name: check-protected-files
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            # Read the rules file and the matcher script from develop.
+            contents: read
+            # List the files changed in the pull request.
+            pull-requests: read
+        steps:
+            - name: Download the rules and the matcher from the default branch
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  REPOSITORY: ${{ github.repository }}
+                  DEFAULT_BRANCH_SHA: ${{ github.sha }}
+              run: |
+                  trusted="${RUNNER_TEMP}/protected-files"
+                  mkdir -p "${trusted}"
+                  for file in .github/protected-files.txt .github/scripts/protected-files.mjs; do
+                    gh api \
+                      -H "Accept: application/vnd.github.raw" \
+                      "repos/${REPOSITORY}/contents/${file}?ref=${DEFAULT_BRANCH_SHA}" \
+                      > "${trusted}/$(basename "${file}")"
+                  done
+
+            - name: List the files changed in the pull request
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  REPOSITORY: ${{ github.repository }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+              run: |
+                  gh api --paginate --slurp \
+                    "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+                    > "${RUNNER_TEMP}/protected-files/changed-files.json"
+
+            - name: Check the changed files against the protected list
+              env:
+                  PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+              run: |
+                  trusted="${RUNNER_TEMP}/protected-files"
+                  node "${trusted}/protected-files.mjs" \
+                    --author "${PR_AUTHOR}" \
+                    --rules "${trusted}/protected-files.txt" \
+                    --files "${trusted}/changed-files.json" \
+                    --summary "${GITHUB_STEP_SUMMARY}"

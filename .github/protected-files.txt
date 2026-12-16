@@ -1,0 +1,26 @@
+# Protected files and exempt pull request authors.
+#
+# .github/workflows/protected-files.yml reads this file from the base
+# repository's default branch (develop) and fails when a pull request from
+# anyone outside the [exempt-authors] list changes a file that matches a
+# [protected] pattern. To change the list, edit this file on develop.
+#
+# Pattern syntax, one pattern per line:
+#   path/to/file     that exact file, from the repository root
+#   folder/**        that folder and everything under it
+#   *.md             * matches one path segment, so it never crosses a slash
+# Blank lines and lines that start with # are ignored.
+
+[exempt-authors]
+sgx4u
+
+[protected]
+# Profile content
+README.md
+logo.svg
+
+# Automation, checks, and ownership
+.github/**
+
+# Repository setup and legal files
+.editorconfig
