@@ -29,3 +29,4 @@ GEMINI.md
 
 # Repository setup and legal files
 .editorconfig
+.gitattributes
