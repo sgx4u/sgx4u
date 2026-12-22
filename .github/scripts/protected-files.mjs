@@ -14,6 +14,7 @@
  * - `path/to/file` matches that exact file.
  * - `folder/` followed by `**` matches every file under that folder.
  * - A single asterisk matches one path segment, so it never crosses a slash.
+ * - `?` matches one character other than a slash.
  *
  * A renamed file counts as changed at both its new and its previous path.
  */
@@ -22,15 +23,16 @@ import { appendFileSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Section names of the rules file, without the brackets.
 const exemptSection = "exempt-authors";
 const protectedSection = "protected";
 
 /**
  * Parses the rules file into exempt authors and protected patterns.
  *
- * Lines that start with `#` are comments, and blank lines are ignored. An entry before any
- * section header, or under an unknown header, is an error, so a typo in a
- * header cannot silently drop a protected pattern.
+ * Lines that start with `#` are comments, and blank lines are ignored. An
+ * entry before any section header, or under an unknown header, is an error, so
+ * a typo in a header cannot silently drop a protected pattern.
  *
  * @param {string} text Contents of the rules file.
  * @returns {{ exemptAuthors: string[], protectedPatterns: string[] }}
@@ -72,6 +74,7 @@ export function parseRules(text) {
         }
     }
 
+    // An empty list would pass every pull request, so it is an error too.
     if (protectedPatterns.length === 0) {
         throw new Error("The rules file lists no protected patterns.");
     }
@@ -84,7 +87,7 @@ export function parseRules(text) {
  *
  * A trailing `/**` also matches the folder itself, so a pattern still holds
  * if a path ever names the folder. `*` matches within one segment and `?`
- * matches one character. Every other character is literal.
+ * matches one character other than a slash. Every other character is literal.
  *
  * @param {string} pattern One pattern from the [protected] section.
  * @returns {RegExp}
@@ -134,6 +137,7 @@ export function matchingPattern(filePath, protectedPatterns) {
  * @returns {{ status: "exempt" | "passed" | "failed", touched: { path: string, pattern: string, renamedTo?: string }[] }}
  */
 export function evaluatePullRequest({ author, files, rules }) {
+    // GitHub logins are not case-sensitive.
     const normalizedAuthor = author.toLowerCase();
     const isExempt = rules.exemptAuthors.some(
         (exemptAuthor) => exemptAuthor.toLowerCase() === normalizedAuthor,
@@ -144,6 +148,9 @@ export function evaluatePullRequest({ author, files, rules }) {
     }
 
     const touched = [];
+
+    // Paths already in `touched`. One path can appear twice when a file is
+    // renamed and another file takes its old name.
     const seen = new Set();
 
     for (const file of files) {
@@ -184,6 +191,7 @@ export function evaluatePullRequest({ author, files, rules }) {
  * @returns {string}
  */
 export function formatSummary(result, author) {
+    // Markdown and HTML read these characters as markup, so they are taken out.
     const safeAuthor = author.replace(/[`<>|]/g, "");
 
     if (result.status === "exempt") {
@@ -246,12 +254,19 @@ export function parseFilesJson(text) {
     return parsed.flat();
 }
 
+/**
+ * Reads the value after a command-line flag.
+ *
+ * @param {string} name Flag such as `--rules`.
+ * @returns {string | undefined} Undefined when the flag is absent.
+ */
 function readArgument(name) {
     const index = process.argv.indexOf(name);
 
     return index === -1 ? undefined : process.argv[index + 1];
 }
 
+/** Evaluates the pull request, writes the summary and sets exit code 1 when a protected file changed. */
 function main() {
     const rulesPath = readArgument("--rules") ?? ".github/protected-files.txt";
     const filesPath = readArgument("--files");
@@ -277,6 +292,7 @@ function main() {
     }
 
     if (result.status === "failed") {
+        // GitHub Actions shows an `::error` line as an annotation on the run.
         const list = result.touched.map((entry) => entry.path).join(", ");
         process.stdout.write(
             `::error title=Protected core files changed::${author} changed protected core files: ${list}. The owner must review these core changes.\n`,
@@ -285,6 +301,7 @@ function main() {
     }
 }
 
+// Only a direct run checks a pull request. An import gets the functions alone.
 const isDirectRun =
     process.argv[1] !== undefined &&
     path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);

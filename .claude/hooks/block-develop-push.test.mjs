@@ -1,4 +1,12 @@
-/** Runs the hook the way Claude Code does: tool input as JSON on stdin, exit code 2 when it blocks. Run: node --test .claude/hooks */
+/**
+ * Tests for block-develop-push.mjs.
+ *
+ * Each test runs the hook the way Claude Code does: the tool input as JSON on
+ * stdin, and exit code 2 when the hook blocks. The commands in the tables
+ * below are only text the hook reads. No test runs them, so nothing is pushed.
+ *
+ * Run: node --test .claude/hooks
+ */
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -13,6 +21,8 @@ const HOOK = join(import.meta.dirname, "block-develop-push.mjs");
 const onDevelop = mkdtempSync(join(tmpdir(), "hook-develop-"));
 
 execFileSync("git", ["init", "-q", "-b", "develop", onDevelop]);
+// The branch needs a commit before git can name it. The author is set on the
+// command, so the test does not need a git identity on the machine.
 execFileSync("git", [
     "-C",
     onDevelop,
@@ -28,12 +38,23 @@ execFileSync("git", [
 ]);
 after(() => rmSync(onDevelop, { recursive: true, force: true }));
 
+/**
+ * Runs the hook on one command and returns its exit code.
+ *
+ * @param {string} command Shell command the agent would run.
+ * @param {string} [cwd] Folder the command would start in. The default is the
+ * system's temporary folder, where `develop` is not the current branch.
+ * @returns {number | null} 2 when the hook blocks the command, 0 when it lets
+ * it run, and null when a signal ended the hook.
+ */
 function exitCode(command, cwd = tmpdir()) {
     return spawnSync(process.execPath, [HOOK], {
         input: JSON.stringify({ tool_input: { command }, cwd }),
     }).status;
 }
 
+// Commands the hook must block: test name, command, and the folder it starts in
+// when that matters.
 const blocked = [
     ["a push that names develop", "git push origin develop"],
     ["a refspec onto develop", "git push origin HEAD:refs/heads/develop"],
@@ -58,6 +79,8 @@ const blocked = [
     ["a bare push from develop", "git push", onDevelop],
 ];
 
+// Commands the hook must let through, in the same shape. Most mention a push to
+// develop inside text the shell does not run.
 const allowed = [
     ["a push of another branch", "git push -u origin fix/hook-quoted-text"],
     [

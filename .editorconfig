@@ -1,12 +1,17 @@
+# Formatting rules that editors read for every file.
+
+# Stops the search for .editorconfig files in parent folders.
 root = true
 
 [*]
 charset = utf-8
+# Matches .gitattributes, which makes Git use LF too.
 end_of_line = lf
 indent_style = space
 indent_size = 4
 insert_final_newline = true
 trim_trailing_whitespace = true
 
+# Two spaces at the end of a Markdown line are a line break.
 [*.md]
 trim_trailing_whitespace = false

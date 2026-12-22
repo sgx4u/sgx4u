@@ -8,6 +8,10 @@ if [ "$ALLOW_DEVELOP_PUSH" = "1" ]; then
     exit 0
 fi
 
+# Git writes one line to stdin for each ref it is about to push:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# Only the remote ref matters. It names the branch the push writes to, so this
+# also catches `git push origin HEAD:develop`, a delete and `git push --all`.
 while read -r local_ref local_sha remote_ref remote_sha; do
     if [ "$remote_ref" = "refs/heads/develop" ]; then
         echo "pre-push: direct pushes to develop are not allowed. Push a branch and open a pull request into develop." >&2
