@@ -77,6 +77,9 @@ const blocked = [
         "bash <<'EOF'\ngit push origin develop\nEOF",
     ],
     ["a bare push from develop", "git push", onDevelop],
+    ["a push of HEAD from develop", "git push -u origin HEAD", onDevelop],
+    ["a forced push of HEAD from develop", "git push origin +HEAD", onDevelop],
+    ["a push of @ from develop", "git push origin @", onDevelop],
     ["a push of all branches", "git push --all origin"],
     ["a push of all branches by its alias", "git push origin --branches"],
     ["a mirror push", "git push --mirror origin"],
@@ -103,6 +106,12 @@ const allowed = [
         "git commit -m @'\nblock git push origin develop\n'@",
     ],
     ["a bare push from another branch", "git push"],
+    ["a push of HEAD from another branch", "git push origin HEAD"],
+    [
+        "a push of HEAD from develop to another branch",
+        "git push origin HEAD:fix/x",
+        onDevelop,
+    ],
     ["a branch name that holds --all", "git push origin fix/push--all"],
 ];
 

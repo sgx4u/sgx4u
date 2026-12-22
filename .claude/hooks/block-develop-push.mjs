@@ -26,6 +26,10 @@ const DEVELOP_REFSPEC = /(?:^|[\s:+])(?:refs\/heads\/)?develop(?=\s|$)/;
 // `--branches` is git's alias of `--all`.
 const PUSHES_EVERY_BRANCH = /(?:^|\s)--(?:all|branches|mirror)(?=\s|$)/;
 
+// A refspec that pushes the current branch to the branch of the same name. `@`
+// is git's short form of `HEAD`.
+const CURRENT_BRANCH_REFSPEC = /^\+?(?:HEAD|@)$/;
+
 // A quoted string after one of these words is a command the shell runs, not text.
 const RUNS_ITS_ARGUMENT =
     /(?:^|\s)(?:-c|eval|-Command|Invoke-Expression|iex)\s*$/i;
@@ -238,8 +242,13 @@ function pushesDevelop(command, cwd) {
             .split(/\s+/)
             .filter((arg) => arg && !arg.startsWith("-"));
 
-        // `git push` or `git push origin` pushes the current branch.
-        if (positional.length <= 1 && currentBranch(cwd) === "develop")
+        // `git push`, `git push origin` and `git push origin HEAD` push the
+        // current branch.
+        const pushesCurrentBranch =
+            positional.length <= 1 ||
+            positional.some((arg) => CURRENT_BRANCH_REFSPEC.test(arg));
+
+        if (pushesCurrentBranch && currentBranch(cwd) === "develop")
             return true;
     }
 
