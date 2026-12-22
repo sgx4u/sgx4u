@@ -77,6 +77,9 @@ const blocked = [
         "bash <<'EOF'\ngit push origin develop\nEOF",
     ],
     ["a bare push from develop", "git push", onDevelop],
+    ["a push of all branches", "git push --all origin"],
+    ["a push of all branches by its alias", "git push origin --branches"],
+    ["a mirror push", "git push --mirror origin"],
 ];
 
 // Commands the hook must let through, in the same shape. Most mention a push to
@@ -100,6 +103,7 @@ const allowed = [
         "git commit -m @'\nblock git push origin develop\n'@",
     ],
     ["a bare push from another branch", "git push"],
+    ["a branch name that holds --all", "git push origin fix/push--all"],
 ];
 
 for (const [name, command, cwd] of blocked) {
