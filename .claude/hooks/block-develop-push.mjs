@@ -22,6 +22,10 @@ const PUSH = /\bgit\b(?:\s+-\S+(?:\s+\S+)?)*\s+push\b([^;&|\n)]*)/g;
 // such as `fix/develop` does not match.
 const DEVELOP_REFSPEC = /(?:^|[\s:+])(?:refs\/heads\/)?develop(?=\s|$)/;
 
+// The options that push every local branch, so `develop` goes with them.
+// `--branches` is git's alias of `--all`.
+const PUSHES_EVERY_BRANCH = /(?:^|\s)--(?:all|branches|mirror)(?=\s|$)/;
+
 // A quoted string after one of these words is a command the shell runs, not text.
 const RUNS_ITS_ARGUMENT =
     /(?:^|\s)(?:-c|eval|-Command|Invoke-Expression|iex)\s*$/i;
@@ -216,8 +220,8 @@ function currentBranch(cwd) {
 }
 
 /**
- * Checks whether a command holds a `git push` that writes to `develop`, by
- * name or because `develop` is the current branch.
+ * Checks whether a command holds a `git push` that writes to `develop`: by
+ * name, with every other branch, or because `develop` is the current branch.
  *
  * @param {string} command
  * @param {string} cwd Folder the command starts in.
@@ -227,7 +231,8 @@ function pushesDevelop(command, cwd) {
     for (const match of stripQuotedText(command).matchAll(PUSH)) {
         const args = match[1];
 
-        if (DEVELOP_REFSPEC.test(args)) return true;
+        if (DEVELOP_REFSPEC.test(args) || PUSHES_EVERY_BRANCH.test(args))
+            return true;
 
         const positional = args
             .split(/\s+/)
