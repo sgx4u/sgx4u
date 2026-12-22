@@ -1,1 +1,3 @@
+# Stores and checks out every text file with LF line endings, whatever the
+# clone's core.autocrlf is.
 * text=auto eol=lf

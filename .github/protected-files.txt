@@ -9,6 +9,7 @@
 #   path/to/file     that exact file, from the repository root
 #   folder/**        that folder and everything under it
 #   *.md             * matches one path segment, so it never crosses a slash
+#   file.?s          ? matches one character other than a slash
 # Blank lines and lines that start with # are ignored.
 
 [exempt-authors]

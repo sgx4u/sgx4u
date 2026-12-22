@@ -1,8 +1,25 @@
-/** PreToolUse hook: stops an agent's shell command that pushes to `develop`. Exit code 2 blocks the call. */
+/**
+ * Claude Code PreToolUse hook that stops an agent's shell command that pushes
+ * to `develop`.
+ *
+ * .claude/settings.json runs this file before every Bash and PowerShell call
+ * and passes the call as JSON on stdin. Exit code 2 blocks the call and shows
+ * the message on stderr to the agent. Exit code 0 lets the call run.
+ *
+ * The hook reads the command as text and never runs it. Quoted text and
+ * heredoc bodies are taken out first, so a commit message or a pull request
+ * body that mentions `git push origin develop` is not blocked. Text the shell
+ * would run, such as the argument of `bash -c`, stays in.
+ */
 
 import { execFileSync } from "node:child_process";
 
+// A `git push`, with any git options before `push`, such as `-C <folder>`. The
+// group captures its arguments, up to the next command separator.
 const PUSH = /\bgit\b(?:\s+-\S+(?:\s+\S+)?)*\s+push\b([^;&|\n)]*)/g;
+// `develop` as the branch a push writes to: alone, after the `:` of a refspec,
+// after the `+` of a forced one, or spelled `refs/heads/develop`. A longer name
+// such as `fix/develop` does not match.
 const DEVELOP_REFSPEC = /(?:^|[\s:+])(?:refs\/heads\/)?develop(?=\s|$)/;
 
 // A quoted string after one of these words is a command the shell runs, not text.
@@ -13,7 +30,13 @@ const RUNS_ITS_ARGUMENT =
 const RUNS_ITS_STDIN =
     /^(?:\S*\/)?(?:sh|bash|zsh|dash|ksh|pwsh|powershell)(?:\.exe)?\b/i;
 
-// The text since the last command separator: the command a quote or heredoc belongs to.
+/**
+ * Returns the text since the last command separator: the command a heredoc
+ * belongs to.
+ *
+ * @param {string} output Command text read so far.
+ * @returns {string}
+ */
 function currentCommand(output) {
     return output
         .slice(
@@ -25,9 +48,17 @@ function currentCommand(output) {
 }
 
 /**
- * Keeps a quoted string's text only where the shell would run it or where it is one word, such as
- * `"develop"`. Multi-word quoted text, such as a commit message or a PR body, is replaced with a
+ * Returns what stays in the command in place of one quoted string.
+ *
+ * Text the shell would run stays, with its own quoted text taken out. One
+ * word, such as `"develop"`, stays as it is, because it can be a branch name.
+ * Any other text, such as a commit message or a pull request body, becomes a
  * placeholder, so a `git push` written inside it is not read as a command.
+ *
+ * @param {string} content Text between the quotes.
+ * @param {string} output Command text before the opening quote.
+ * @param {boolean} runsCommands Whether the text holds a command substitution.
+ * @returns {string}
  */
 function quoted(content, output, runsCommands) {
     if (runsCommands || RUNS_ITS_ARGUMENT.test(output))
@@ -38,9 +69,20 @@ function quoted(content, output, runsCommands) {
     return " _ ";
 }
 
-/** Returns the command with quoted text and heredoc bodies taken out, except the parts the shell runs. */
+/**
+ * Returns the command with quoted text and heredoc bodies taken out, except
+ * the parts the shell runs.
+ *
+ * It reads Bash and PowerShell quoting in one pass. A quote or a heredoc that
+ * is never closed runs to the end of the command.
+ *
+ * @param {string} command
+ * @returns {string}
+ */
 function stripQuotedText(command) {
     let output = "";
+
+    // Heredocs opened on the current line, whose bodies start on the next one.
     const heredocs = [];
 
     for (let i = 0; i < command.length; i++) {
@@ -65,6 +107,7 @@ function stripQuotedText(command) {
             continue;
         }
 
+        // Single quotes: no escapes and no command substitution inside.
         if (char === "'") {
             const close = command.indexOf("'", i + 1);
             const end = close === -1 ? command.length : close;
@@ -74,6 +117,8 @@ function stripQuotedText(command) {
             continue;
         }
 
+        // Double quotes: a backslash escapes the next character, and `$(...)` or
+        // backticks inside are commands the shell runs.
         if (char === '"') {
             let end = i + 1;
 
@@ -93,6 +138,7 @@ function stripQuotedText(command) {
 
         const heredoc = command.slice(i).match(/^<<(-?)\s*(['"]?)([\w.-]+)\2/);
 
+        // A `<` just before is the `<<<` operator, which has no body to skip.
         if (heredoc && command[i - 1] !== "<") {
             heredocs.push({
                 tabs: heredoc[1] === "-",
@@ -128,6 +174,7 @@ function stripQuotedText(command) {
 
                 if (runs) output += `${stripQuotedText(lines.join("\n"))}\n`;
 
+                // The loop's own `i++` then moves to the line after the delimiter.
                 i = next - 1;
             }
         }
@@ -136,6 +183,11 @@ function stripQuotedText(command) {
     return output;
 }
 
+/**
+ * Reads stdin to its end.
+ *
+ * @returns {Promise<string>}
+ */
 function readStdin() {
     return new Promise((resolve) => {
         let data = "";
@@ -145,6 +197,13 @@ function readStdin() {
     });
 }
 
+/**
+ * Returns the branch checked out in a folder.
+ *
+ * @param {string} cwd
+ * @returns {string} `HEAD` when no branch is checked out, and an empty string
+ * when git fails, such as outside a repository.
+ */
 function currentBranch(cwd) {
     try {
         return execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], {
@@ -156,6 +215,14 @@ function currentBranch(cwd) {
     }
 }
 
+/**
+ * Checks whether a command holds a `git push` that writes to `develop`, by
+ * name or because `develop` is the current branch.
+ *
+ * @param {string} command
+ * @param {string} cwd Folder the command starts in.
+ * @returns {boolean}
+ */
 function pushesDevelop(command, cwd) {
     for (const match of stripQuotedText(command).matchAll(PUSH)) {
         const args = match[1];

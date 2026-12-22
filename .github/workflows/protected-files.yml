@@ -10,13 +10,14 @@
 # No pull request code runs here, so a contributor cannot weaken the check by
 # editing the workflow, the rules file, or the script in their pull request.
 #
-# Check name in the UI: protected-files / check-protected-files. Add
-# check-protected-files to the required status checks of the protect-develop
-# ruleset so it blocks merges.
+# Check name in the UI: protected-files / check-protected-files. It is a
+# required status check in the protect-develop ruleset, so it blocks merges.
+# Renaming the job blocks every pull request until the ruleset is updated.
 name: protected-files
 
 on:
     pull_request_target:
+        # edited covers a pull request whose base branch changes to develop.
         types:
             - opened
             - synchronize
@@ -43,6 +44,8 @@ jobs:
             contents: read
             # List the files changed in the pull request.
             pull-requests: read
+        # Every step reads GitHub values through env, never inside the script
+        # text, so a value from the pull request cannot run as shell code.
         steps:
             - name: Download the rules and the matcher from the default branch
               env:
@@ -59,6 +62,8 @@ jobs:
                       > "${trusted}/$(basename "${file}")"
                   done
 
+            # --slurp wraps the pages in one JSON array, which the matcher
+            # flattens.
             - name: List the files changed in the pull request
               env:
                   GH_TOKEN: ${{ github.token }}
@@ -69,6 +74,8 @@ jobs:
                     "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
                     > "${RUNNER_TEMP}/protected-files/changed-files.json"
 
+            # The matcher exits 1, which fails the job, when an outside author
+            # changed a protected file.
             - name: Check the changed files against the protected list
               env:
                   PR_AUTHOR: ${{ github.event.pull_request.user.login }}
